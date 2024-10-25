@@ -8,10 +8,10 @@ from pprint import pformat
 import numpy as np
 import pygmo as pg
 
-from hesscontrol import controllers as con
-from hesscontrol import simulation as sim
-from hesscontrol import storages as stor
-from hesscontrol import util
+from hessemssim import controllers as con
+from hessemssim import simulation as sim
+from hessemssim import storages as stor
+from hessemssim import util
 
 
 class OptAutoConfig:
@@ -66,12 +66,12 @@ class OptAutoConfig:
         return cls.default_constrained(probconf)
 
     @classmethod
-    def rule_based(cls, *args, **kwargs):
+    def deadzone(cls, *args, **kwargs):
         """Specific optimiser configuration for the RuleBasedOptProblemConfig
         (i.e. HESS with RuleBasedController). Returns configured PygmoPlugin
         object."""
         probconf = \
-            RuleBasedOptProblemConfig(cls, *args, **kwargs)
+            DeadzoneOptProblemConfig(cls, *args, **kwargs)
         return cls.default_constrained(probconf)
 
     @classmethod
@@ -88,14 +88,6 @@ class OptAutoConfig:
         (i.e. HESS with MPCController). Returns configured PygmoPlugin
         object."""
         probconf = MPCOptProblemConfig(cls, *args, **kwargs)
-        return cls.default_constrained(probconf)
-
-    @classmethod
-    def neural(cls, *args, **kwargs):
-        """Specific optimiser configuration for the NeuralOptProblemConfig
-        (i.e. HESS with NeuralController). Returns configured PygmoPlugin
-        object."""
-        probconf = NeuralOptProblemConfig(cls, *args, **kwargs)
         return cls.default_constrained(probconf)
 
     # ### High level functions with udp signature ###
@@ -475,6 +467,8 @@ class OptProblemConfig:
         ub_peak = 1.5*ideal_energy*np.max([1, pe_sig/pe_peak])
         self.vars['base-energy'] = [0, ub_base]
         self.vars['peak-energy'] = [0, ub_peak]
+        self.vars['base-init'] = [0, ub_base]
+        self.vars['peak-init'] = [0, ub_peak]
 
         # link variable: set init energy content to soc == 1
         # Todo: is this reasonable or must *-init be an independent
@@ -485,8 +479,10 @@ class OptProblemConfig:
         #  to allow a good initial value for base. But then again this might
         #  be catched by the fallback controller
         #  For now: keep as is, investigate results, reconsider
-        self.linked['base-init'] = (lambda e: 1*e, 'base-energy')
-        self.linked['peak-init'] = (lambda e: 1*e, 'peak-energy')
+        #  Reconsidered... made this variables. but initialisation should
+        #  follow energy of storages
+        # self.linked['base-init'] = (lambda e: 1*e, 'base-energy')
+        # self.linked['peak-init'] = (lambda e: 1*e, 'peak-energy')
 
         # link variable: retain power to energy ratio
         self.linked['base-power'] = (lambda e: pe_base*e, 'base-energy')
@@ -715,9 +711,9 @@ class FilterOptProblemConfig(OptProblemConfig):
         # search space
         # self.vars['controller-k'] = [0, 10]
         # self.vars['controller-fcut'] = [0, 2]
-        self.vars['controller-k'] = [0, 0.1]
+        self.vars['controller-gain'] = [0, 0.1]
         self.vars['controller-fcut'] = [0, 0.2]
-        self.vars['controller-eref'] = \
+        self.vars['controller-ref'] = \
             [0, 1.5*util.ideal_energy(self.data.val, self.data.dt)]
         self.vars['controller-finit'] = [1.5*np.min(self.data.val),
                                          1.5*np.max(self.data.val)]
@@ -725,11 +721,11 @@ class FilterOptProblemConfig(OptProblemConfig):
         #  space? (See Issue03 in wiki)
 
 
-class RuleBasedOptProblemConfig(OptProblemConfig):
+class DeadzoneOptProblemConfig(OptProblemConfig):
     """Implements the specific optimisation problem for a RuleBasedController
     simulation."""
     # Which controller shall be used
-    _controller = con.RuleBasedController()
+    _controller = con.DeadzoneController()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -756,19 +752,6 @@ class MPCOptProblemConfig(OptProblemConfig):
     simulation."""
     # Which controller shall be used
     _controller = con.MPCController()
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-    def _set_controller_problem(self):
-        raise NotImplementedError
-
-
-class NeuralOptProblemConfig(OptProblemConfig):
-    """Implements the specific optimisation problem for a NeuralController
-    simulation."""
-    # Which controller shall be used
-    _controller = con.NeuralController()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 
-import hesscontrol as hc
-from hesscontrol import optimize_control as oc
+import hessemsopt as heo
+from hessemsopt import optimize_control as oc
+from hessemsopt import factories
 
 if __name__ == '__main__':
     # ### OptProblemConfig
-    inputdata = hc.SignalFactory.defined_rand()
+    inputdata = factories.SignalFactory.defined_rand()
     filtprob = oc.FilterOptProblemConfig(inputdata, pe_ratios=[1/3, 3])
     print('Get and set var setup')
-    filtprob.get_var_setup()
+    print(filtprob.get_var_setup())
     varvec = [200, 100, 0, 0.001, 20, -0.18]
     filtprob.set_vars(varvec)
-    filtprob.get_var_setup()
+    print(filtprob.get_var_setup())
     print('Simulate')
     filtprob.simulate()
     print(f'Bounds: {tuple(filtprob.get_bounds())}')
@@ -22,7 +23,7 @@ if __name__ == '__main__':
     print(filtprob.get_extra_info())
 
     # ### pygmo Plugin
-    filtopt = hc.OptAutoConfig.filter(inputdata, pe_ratios=(1/3, 3))
+    filtopt = oc.OptAutoConfig.filter(inputdata, pe_ratios=(1/3, 3))
     # filtopt.solve()
 
     # ### ControlUDP
