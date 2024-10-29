@@ -13,6 +13,8 @@ from hessemssim import simulation as sim
 from hessemssim import storages as stor
 from hessemssim import util
 
+from hessemsopt import population as pop
+
 
 class OptAutoConfig:
     """ - TODO Rewrite doc - Calls set_algorithm() and set_algo_config() and
@@ -164,7 +166,7 @@ class OptAutoConfig:
         # https://esa.github.io/pygmo2/overview.html#heuristic-global-optimization
         # for a list of available algorithms and the possible configuration
         # parameters.
-        return dict(seed=42, gen=10, ker=20, q=1, acc=0.05, impstop=4,
+        return dict(seed=42, gen=1, ker=20, q=1, acc=0.05, impstop=4,
                     focus=0.5, memory=True)
 
     @classmethod
@@ -173,7 +175,7 @@ class OptAutoConfig:
         # https://esa.github.io/pygmo2/overview.html#heuristic-global-optimization
         # for a list of available algorithms and the possible configuration
         # parameters.
-        return dict(gen=10, F=0.8, CR=0.9, variant=2, ftol=1e-6, xtol=1e-6,
+        return dict(gen=1, F=0.8, CR=0.9, variant=2, ftol=1e-6, xtol=1e-6,
                     seed=42)
 
     @classmethod
@@ -181,7 +183,7 @@ class OptAutoConfig:
         # See
         # https://esa.github.io/pygmo2/archipelago.html
         # for a list of possible configuration parameters.
-        return dict(n=4, pop_size=50, seed=42, t=pg.fully_connected())
+        return dict(n=2, pop_size=20, seed=42, t=pg.fully_connected())
 
 
 class PygmoPlugin:
@@ -307,7 +309,8 @@ class OptProblemConfig:
     developer to redefine the other methods as well.
 
     The optimisation problem is defined in the properties
-        self.vars - OrderedDict: key: encoded_variable; val: (lower bound, ub)
+        self.vars - OrderedDict: key: encoded_variable; val: [(lower bound,
+        ub), population_fun]
         self.linked - OrderedDict: key: encoded_variable: val: (fun_to_apply,
                                    encoded_arg1, encoded_arg2, ...)
         self.obj - OrderedDict: key: encoded_variable; val: weight
@@ -357,12 +360,15 @@ class OptProblemConfig:
             fallback:   object of class FallbackController, as base
             controller: object of class Controller, as base, each subclass
                         instantiates its specialized controller
-            pe_ratio    kw-only argument, optional, if set, a 2-tuple must
+            pe_ratio:   kw-only argument, optional, if set, a 2-tuple must
                         be provided with a pe-ratio/specific power for base
                         and peak storage. If not provided, the values of the
                         passed base and peak storage will be used. If
                         provided, energy and power of base and peak storage
                         will be overwritten with the ratios.
+            interprete_ratios: 'norm' or 'abs', whether pe_ratio shall be
+                        interpreted as absolute values or relative to the input
+                        signal 
 
         Setting the pe_ratios and keeping the defaults of the other
         components will be reasonable in most cases as power and
@@ -465,10 +471,10 @@ class OptProblemConfig:
         pe_sig = ideal_power/ideal_energy
         ub_base = 1.5*ideal_energy*np.max([1, pe_sig/pe_base])
         ub_peak = 1.5*ideal_energy*np.max([1, pe_sig/pe_peak])
-        self.vars['base-energy'] = [0, ub_base]
-        self.vars['peak-energy'] = [0, ub_peak]
-        self.vars['base-init'] = [0, ub_base]
-        self.vars['peak-init'] = [0, ub_peak]
+        self.vars['base-energy'] = [[0, ub_base], pop.base]
+        self.vars['peak-energy'] = [[0, ub_peak], pop.peak]
+        self.vars['base-init'] = [[0, 1], pop.init]
+        self.vars['peak-init'] = [[0, 1], pop.init]
 
         # link variable: set init energy content to soc == 1
         # Todo: is this reasonable or must *-init be an independent
@@ -545,7 +551,7 @@ class OptProblemConfig:
         internal property self.vars to parse this vector and write the
         information to the correct dictionaries or objects. calls
         _update_linked() at the end, to update dependent variables as well."""
-        for (encodedprop, _), val in zip(self.vars.items(), varsvec):
+        for encodedprop, val in zip(self.vars.keys(), varsvec):
             self._setattr_via_str(encodedprop, val)
         self._update_linked()
 
@@ -553,24 +559,24 @@ class OptProblemConfig:
         """Returns the boundaries (lower, upper) of the variables as an
         n-tuple of 2-tuples, I.e. ((lb1, ub1), (lb2, ub2), ...). n is the
         number of variables defined by the optimisation problem"""
-        return self.vars.values()
+        return [item[0] for item in self.vars.values()]
 
     def get_lb(self):
         """Get the lower bounds of all variables as tuple (representing a
         numeric vector). I.e. (lb1, lb2, ...)"""
-        return (bound[0] for bound in self.vars.values())
+        return (bound[0] for bound in self.get_bounds_as_2_tuples())
 
     def get_ub(self):
         """Get the upper bounds of all variables as tuple (representing a
         numeric vector). I.e. (ub1, ub2, ...)"""
-        return (bound[1] for bound in self.vars.values())
+        return (bound[1] for bound in self.get_bounds_as_2_tuples())
 
     def set_bounds(self, bounds):
         """Takes an n-tuple of 2-tuples, I.e. ((lb1, ub1), (lb2, ub2), ...),
         where n is the number of variables and writes this into the
         object (into self.vars)."""
         for varname, bound in zip(self.vars.keys(), bounds):
-            self.vars[varname] = bound
+            self.vars[varname][0] = bound
 
     def get_obj(self):
         """Return the objective value of the specific configuration.
@@ -691,7 +697,13 @@ class OptProblemConfig:
         return self.get_n_ineqcon()
 
     def get_name(self):
-        return 'HESS Control with ' + type(self.con).__name__
+        name = (
+            'Controller: ' +
+            type(self.con).__name__ +
+            'Time Series: ' +
+            self.data.name
+        )
+        return name
 
     def get_extra_info(self):
         return self.get_info()
@@ -711,12 +723,16 @@ class FilterOptProblemConfig(OptProblemConfig):
         # search space
         # self.vars['controller-k'] = [0, 10]
         # self.vars['controller-fcut'] = [0, 2]
-        self.vars['controller-gain'] = [0, 0.1]
-        self.vars['controller-fcut'] = [0, 0.2]
-        self.vars['controller-ref'] = \
-            [0, 1.5*util.ideal_energy(self.data.val, self.data.dt)]
-        self.vars['controller-finit'] = [1.5*np.min(self.data.val),
-                                         1.5*np.max(self.data.val)]
+        self.vars['controller-gain'] = [[0, 0.1], pop.filter_gain]
+        self.vars['controller-fcut'] = [[0, 0.2], pop.filter_fcut]
+        self.vars['controller-ref'] = [
+            [0, 1.5*util.ideal_energy(self.data.val, self.data.dt)],
+            pop.filter_ref
+        ]
+        self.vars['controller-finit'] = [
+            [1.5*np.min(self.data.val), 1.5*np.max(self.data.val)],
+            pop.filter_finit
+        ]
         # Todo: schould controller-finit be linked variable to reduce search
         #  space? (See Issue03 in wiki)
 
