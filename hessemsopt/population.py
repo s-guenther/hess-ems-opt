@@ -64,14 +64,14 @@ def _storage(bounds, inputdata, bstor, pstor, stor_id):
         ranges = (
             (min_stor, min_stor*1.2),
             (min_stor*1.2, min_stor*1.5),
-            (min_stor*1.5, bounds*1.2)
+            (min_stor*1.5, bounds[1]*1.2)
         )
         weights = (0.7, 0.2, 0.1)
     else:
         ranges = (
             (min_stor, min_stor*1.3),
-            (min_stor*1.3, max(bounds/1.2, min_stor*1.3)),
-            (bounds/1.2, bounds)
+            (min_stor*1.3, max(bounds[1]/1.2, min_stor*1.3)),
+            (bounds[1]/1.2, bounds[1])
         )
         weights = (0.5, 0.2, 0.3)
     return weighted_random_value(ranges, weights)
@@ -92,7 +92,11 @@ def _min_stor_dim(inputdata, bstor, pstor):
 
 def _check_ts_avail_in_db(name):
     """Checks if the time series `name` in within the `PRECOMPUTE_DF`"""
-    tsid = int(name.lstrip("ESTSS "))
+    try:
+        tsid = int(name.lstrip("ESTSS "))
+    except ValueError:
+        is_available = False
+        return is_available
     is_available = tsid in _PRECOMPUTE_DF["tsid"]
     return is_available
 
@@ -127,10 +131,10 @@ def _min_stor_dim_by_intersect(inputdata, bstor, pstor):
     intersection as a 2-tuple (energy_base, energy_peak) with linear
     algebra."""
     # extract pe ratios and power and energy from time series
-    pe_base = max(abs(bstor.power))/bstor.energy
-    pe_peak = max(abs(pstor.power))/pstor.energy
+    pe_base = np.max(np.abs(bstor.power))/bstor.energy
+    pe_peak = np.max(np.abs(pstor.power))/pstor.energy
     e_ts = ideal_energy(inputdata.val)
-    p_ts = max(abs(rated_power_from_signal(inputdata.val)))
+    p_ts = np.max(np.abs(rated_power_from_signal(inputdata.val)))
     # make linear system and solve this one to get the energies
     Amat = np.array(
         [[1, 1],
@@ -182,7 +186,7 @@ def estimate_filter_cutoff(inputdata, bstor, pstor, adjust=3):
 def filter_fcut(_, inputdata, bstor, pstor):
     """Filter cut-off frequency of the filter-based ems"""
     fcut = estimate_filter_cutoff(inputdata, bstor, pstor)
-    ranges = [(fcut/(2**i), fcut*(i+1)) for i in range(4)]
+    ranges = [(fcut/(2**i), fcut*(i+1)) for i in range(5)]
     weights = [0.2]*5
     return weighted_random_value(ranges, weights)
 
