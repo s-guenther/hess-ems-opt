@@ -3,14 +3,14 @@
 import time
 
 from hessemsopt import factories
-from hessemsopt import problem
 from hessemsopt import archipelago
+from hessemsopt.problem_filter import FilterOptProblemConfig
 from hessemsopt.pygmowrapper import PygmoPlugin
 
 if __name__ == '__main__':
     # ### OptProblemConfig
     inputdata = factories.SignalFactory.defined_rand()
-    filtprob = problem.FilterOptProblemConfig(inputdata, pe_ratios=[1/3, 3])
+    filtprob = FilterOptProblemConfig(inputdata, pe_ratios=[1/3, 3])
 
     print('Get and set var setup')
     print(filtprob.get_var_setup())
