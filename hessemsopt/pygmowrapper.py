@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+import numpy as np
 import pygmo as pg
 
 
@@ -50,37 +51,50 @@ class PygmoPlugin:
         'busy_error' depending on the state of the archipelago"""
         return self.archi.status
 
-    def get_opt_vars(self, island=0):
+    def get_opt_vars(self, island=None):
         """Returns best found decision vector as vector. Make sure the
         optimisation is finished before calling this method."""
+        if island is None:
+            island = self.best_island()
         return self.archi.get_champions_x()[island]
 
-    def get_opt_objvals(self, island=0):
+    def get_opt_objvals(self, island=None):
         """Return objective value and corresponding constraint values of the
         best solution found by the optimisation. Make sure the optimisation
         is finished before calling this method."""
+        if island is None:
+            island = self.best_island()
         return self.archi.get_champions_f()[island]
 
-    def get_opt_para(self, island=0):
+    def best_island(self):
+        return int(np.argmin(self.archi.get_champions_f()))
+
+    def get_opt_para(self, island=None):
         """Return decision vector as dict. Make sure the optimisation is
         finished before calling this method."""
+        if island is None:
+            island = self.best_island()
         x = self.get_opt_vars(island)
         udp = self._get_udp()
         varnames = udp.get_varnames()
         return {name: val for name, val in zip(varnames, x)}
 
-    def get_opt_simsetup(self, island=0):
+    def get_opt_simsetup(self, island=None):
         """Returns the simulated simulation setup for the best found
         candidate solution, so you can query time series data or other
         integral results from the returned object. Make sure the optimisation
         is finished before calling this method."""
+        if island is None:
+            island = self.best_island()
         x = self.get_opt_vars(island)
         udp = deepcopy(self._get_udp())
         udp.set_vars(x)
         udp.simulate()
         return udp.simsetup
 
-    def _get_udp(self, island=0):
+    def _get_udp(self, island=None):
+        if island is None:
+            island = self.best_island()
         island = self.archi[island]
         population = island.get_population()
         problem = population.problem

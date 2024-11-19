@@ -1,9 +1,224 @@
 #!/usr/bin/env python3
 
+import numpy as np
 import pygmo as pg
 
-from hessemsopt import problem
+from hessemsopt import problem as problemconfig
 from hessemsopt.pygmowrapper import PygmoPlugin
+
+STD_TOPOLOGY = pg.fully_connected(w=0.2)
+STD_REPLACE_POLICY = pg.fair_replace(rate=0.2)
+STD_SELECT_POLICY = pg.select_best(rate=1)
+
+
+# ##
+# ## Data on Algorithms and configurations
+# ##
+
+ALGO_STR_FCN_MAPPING = {
+    'cmaes': pg.cmaes,
+    'pso': pg.pso,
+    'de1220': pg.de1220,
+    # 'gaco': pg.gaco,
+    'xnes': pg.xnes,
+    'ihs': pg.ihs,
+}
+
+ALGO_STR_UNCONSTRAINED_MAPPING = {
+    'cmaes': True,
+    'pso': True,
+    'de1220': True,
+    # 'gaco': False,
+    'xnes': True,
+    'ihs': True,
+}
+
+ALGO_STR_CONFIG_MAPPING = {
+    'cmaes': {
+        'explore': {
+        },
+        'balanced': {
+        },
+        'exploit': {
+        },
+    },
+    'pso': {
+        'explore': {
+        },
+        'balanced': {
+        },
+        'exploit': {
+        },
+    },
+    'de1220': {
+        'explore': {
+        },
+        'balanced': {
+        },
+        'exploit': {
+        },
+    },
+    # 'gaco': {
+    #     'explore': {
+    #     },
+    #     'balanced': {
+    #     },
+    #     'exploit': {
+    #     },
+    # },
+    'xnes': {
+        'explore': {
+        },
+        'balanced': {
+        },
+        'exploit': {
+        },
+    },
+    'ihs': {
+        'explore': {
+        },
+        'balanced': {
+        },
+        'exploit': {
+        },
+    },
+}
+
+# ALGO_STR_VAR_ESTIMATE_MAPPING = {
+#     'cmaes': lambda n: int(6 + 5*np.log(n)),
+#     'pso': lambda n: int(min(max(5*n, 10), 70)),
+#     'de1220': lambda n: int(min(max(10*n, 20), 300)),
+#     # 'gaco': lambda n: int(6 + 5*np.log(n)),
+#     'xnes': lambda n: int(6 + 5*np.log(n)),
+#     'ihs': lambda n: int(min(max(7.5*n, 15), 250)),
+# }
+
+ALGO_STR_VAR_ESTIMATE_MAPPING = {
+    'cmaes': lambda n: 10,
+    'pso': lambda n: 10,
+    'de1220': lambda n: 14,
+    # 'gaco': lambda n: 5,
+    'xnes': lambda n: 10,
+    'ihs': lambda n: 10,
+}
+
+
+# proposal 05-20vars: cmaes, pso, sade, sa      using cmaes, pso, de1220, ihs
+# proposal 20-50vars: cmaes, xnes, de1220, ihs  using cmaes, xnes, de1220, ihs
+# consider sade for de1220; gaco for sa
+
+
+# ##
+# ## High level functions
+# ##
+
+def filter(problem_config):
+    algo_list = ['cmaes', 'pso', 'de1220', 'ihs']
+    explore_list = ['exploit', 'balanced', 'explore']
+    islands = gen_island_array(problem_config, algo_list, explore_list)
+    return gen_archipelago(islands)
+
+
+# ##
+# ## Mid level functions
+# ##
+
+def gen_island_array(problem_config, algo_list, explore_list):
+    islands = []
+    for algo_str in algo_list:
+        for explore_str in explore_list:
+            npop = estimate_population_size(
+                algo_str, get_nvars(problem_config)
+            )
+            is_unconstrained = ALGO_STR_UNCONSTRAINED_MAPPING[algo_str]
+            island = gen_island(
+                problem_config,
+                population_tuples=gen_population_tuples(problem_config, npop),
+                algorithm=gen_algorithm(algo_str, explore_str),
+                problem_to_unconstrained=is_unconstrained,
+            )
+            islands.append(island)
+    return islands
+
+
+# ##
+# ## Low level functions
+# ##
+
+def gen_archipelago(
+        islands,
+        topology=STD_TOPOLOGY,
+        replace_policy=STD_REPLACE_POLICY,
+        select_policy=STD_SELECT_POLICY
+    ):
+    archi = pg.archipelago(
+        t=topology,
+        r_pol=replace_policy,
+        s_pol=select_policy
+    )
+    for island in islands:
+        archi.push_back(island)
+    return archi
+
+
+def gen_island(
+        problem_config,
+        population_tuples,
+        algorithm,
+        replace_policy=STD_REPLACE_POLICY,
+        select_policy=STD_SELECT_POLICY,
+        problem_to_unconstrained=False
+    ):
+    problem = gen_problem(problem_config, problem_to_unconstrained)
+    population = pg.population(prob=problem)
+    for candidate in population_tuples:
+        population.push_back(candidate)
+    island = pg.island(
+        algo=algorithm,
+        pop=population,
+        r_pol=replace_policy,
+        s_pol=select_policy
+    )
+    return island
+
+
+def gen_problem(problem_config, to_unconstrained=False):
+    if to_unconstrained:
+        # transform the problem into an unconstrained one by applying
+        # the unconstrained meta problem
+        problem = pg.problem(
+            pg.unconstrain(
+                problem_config, method='death penalty'
+            )
+        )
+    else:
+        # create regular problem
+        problem = pg.problem(problem_config)
+    return problem
+
+
+def gen_algorithm(algo_str, explore_str='balanced'):
+    uda = ALGO_STR_FCN_MAPPING[algo_str]
+    algo_config = ALGO_STR_CONFIG_MAPPING[algo_str][explore_str]
+    return pg.algorithm(uda(**algo_config))
+
+
+def gen_population_tuples(problem_config, n=None):
+    return [problem_config.sample_candidate() for _ in range(n)]
+
+
+def estimate_population_size(algo_str, nvars):
+    est_fcn = ALGO_STR_VAR_ESTIMATE_MAPPING[algo_str]
+    return est_fcn(nvars)
+
+
+def get_nvars(problem_config):
+    return len(problem_config.vars)
+
+# ##
+# ## Low level functions
+# ##
+    
 
 class OptAutoConfig:
     """ - TODO Rewrite doc - Calls set_algorithm() and set_algo_config() and
@@ -53,7 +268,7 @@ class OptAutoConfig:
         """Specific optimiser configuration for the FilterOptProblemConfig
         (i.e. HESS with FilterController). Returns configured PygmoPlugin
         object."""
-        probconf = problem.FilterOptProblemConfig(*args, **kwargs)
+        probconf = problemconfig.FilterOptProblemConfig(*args, **kwargs)
         return cls.default_constrained(probconf)
 
     @classmethod
@@ -62,7 +277,7 @@ class OptAutoConfig:
         (i.e. HESS with RuleBasedController). Returns configured PygmoPlugin
         object."""
         probconf = \
-            problem.DeadzoneOptProblemConfig(cls, *args, **kwargs)
+            problemconfig.DeadzoneOptProblemConfig(cls, *args, **kwargs)
         return cls.default_constrained(probconf)
 
     @classmethod
@@ -70,7 +285,7 @@ class OptAutoConfig:
         """Specific optimiser configuration for the FuzzyOptProblemConfig
         (i.e. HESS with FuzzyController). Returns configured PygmoPlugin
         object."""
-        probconf = problem.FuzzyOptProblemConfig(cls, *args, **kwargs)
+        probconf = problemconfig.FuzzyOptProblemConfig(cls, *args, **kwargs)
         return cls.default_constrained(probconf)
 
     @classmethod
@@ -78,7 +293,7 @@ class OptAutoConfig:
         """Specific optimiser configuration for the MPCOptProblemConfig
         (i.e. HESS with MPCController). Returns configured PygmoPlugin
         object."""
-        probconf = problem.MPCOptProblemConfig(cls, *args, **kwargs)
+        probconf = problemconfig.MPCOptProblemConfig(cls, *args, **kwargs)
         return cls.default_constrained(probconf)
 
     # ### High level functions with udp signature ###

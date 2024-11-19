@@ -212,12 +212,12 @@ class OptProblemConfig:
         ideal_power = np.max(np.abs(sig))
         pe_base, pe_peak = self.pe_ratios
         pe_sig = ideal_power/ideal_energy
-        ub_base = 1.5*ideal_energy*np.max([1, pe_sig/pe_base])
-        ub_peak = 1.5*ideal_energy*np.max([1, pe_sig/pe_peak])
-        self.vars['base-energy'] = [[0, ub_base], pop.base]
-        self.vars['peak-energy'] = [[0, ub_peak], pop.peak]
-        self.vars['base-init'] = [[0, 1], pop.init]
-        self.vars['peak-init'] = [[0, 1], pop.init]
+        ub_base = 1.2*ideal_energy*pe_sig/pe_base
+        ub_peak = 1.2*ideal_energy
+        self.vars['base-energy'] = [[1e-6, ub_base], pop.base]
+        self.vars['peak-energy'] = [[1e-6, ub_peak], pop.peak]
+        self.vars['base-init'] = [[0, 1], pop.init_base]
+        self.vars['peak-init'] = [[0, 1], pop.init_peak]
 
         # link variable: set init energy content to soc == 1
         # Todo: is this reasonable or must *-init be an independent
@@ -294,9 +294,31 @@ class OptProblemConfig:
         internal property self.vars to parse this vector and write the
         information to the correct dictionaries or objects. calls
         _update_linked() at the end, to update dependent variables as well."""
+        varsvec = self.limit_vars_to_bounds(varsvec)
         for encodedprop, val in zip(self.vars.keys(), varsvec):
             self._setattr_via_str(encodedprop, val)
         self._update_linked()
+
+    def limit_vars_to_bounds(self, varsvec):
+        """Compares the desired variable vector with the bounds and limits the
+        input to the bounds if these are exceeded, so that lb <= x <= ub is
+        satisfied."""
+        limited = []
+        for val, ((lb, ub), _) in zip(varsvec, self.vars.values()):
+            sat_val = min(max(val, lb), ub)
+            limited.append(sat_val)
+        return limited
+
+    def sample_candidate(self):
+        """Uses the population generation functions encoded in the self.vars()
+        dict and generates a randomly sampled candidate solution with the help
+        of these functions. Returns as tuple of scalars."""
+        candidate = tuple(
+            pop_fcn(bounds, self.data, self.base, self.peak)
+            for bounds, pop_fcn in self.vars.values()
+        )
+        return candidate
+            
 
     def get_bounds_as_2_tuples(self):
         """Returns the boundaries (lower, upper) of the variables as an
@@ -441,9 +463,8 @@ class OptProblemConfig:
 
     def get_name(self):
         name = (
-            'Controller: ' +
-            type(self.con).__name__ +
-            'Time Series: ' +
+            type(self).__name__ +
+            ', TS' +
             self.data.name
         )
         return name
@@ -462,16 +483,15 @@ class FilterOptProblemConfig(OptProblemConfig):
         super().__init__(*args, **kwargs)
 
     def _set_controller_problem(self):
-        # bounds empiracally set, should be generous and should not restrict
+        # bounds empirically set, should be generous and should not restrict
         # search space
         # self.vars['controller-k'] = [0, 10]
         # self.vars['controller-fcut'] = [0, 2]
-        self.vars['controller-gain'] = [[0, 0.1], pop.filter_gain]
-        self.vars['controller-fcut'] = [[0, 0.2], pop.filter_fcut]
-        self.vars['controller-ref'] = [
-            [0, 1.5*util.ideal_energy(self.data.val, self.data.dt)],
-            pop.filter_ref
-        ]
+        fcut = pop.estimate_filter_cutoff(self.data, self.base, self. peak)
+        epeak_max = self.vars["peak-energy"][0][1]
+        self.vars['controller-fcut'] = [[fcut/100, fcut*10], pop.filter_fcut]
+        self.vars['controller-gain'] = [[0, 1], pop.filter_gain]
+        self.vars['controller-ref'] = [[0, epeak_max], pop.filter_ref]
         self.vars['controller-finit'] = [
             [1.5*np.min(self.data.val), 1.5*np.max(self.data.val)],
             pop.filter_finit
