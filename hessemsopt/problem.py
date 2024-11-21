@@ -240,7 +240,7 @@ class OptProblemConfig:
         self.vars['peak-init'] = [[0, 1], init_peak]
 
         # link variable: set init energy content to soc == 1
-        # Todo: is this reasonable or must *-init be an independent
+        # is this reasonable or must *-init be an independent
         #  variable. For optimal control, linking is valid, as this would be
         #  the soc of the original single storage. Non-optimal controllers
         #  with non-optimal storage sizes might decide to lower the init

@@ -22,8 +22,6 @@ class FilterOptProblemConfig(OptProblemConfig):
     def _set_controller_problem(self):
         # bounds empirically set, should be generous and should not restrict
         # search space
-        # self.vars['controller-k'] = [0, 10]
-        # self.vars['controller-fcut'] = [0, 2]
         fcut = estimate_filter_cutoff(self.data, self.base, self. peak)
         epeak_max = self.vars["peak-energy"][0][1]
         self.vars['controller-fcut'] = [[fcut/100, fcut*10], filter_fcut]
