@@ -4,18 +4,20 @@ import time
 
 from hessemsopt import factories
 from hessemsopt import archipelago
-from hessemsopt.problem_deadzone_base import DeadzoneBaseOptProblemConfig
+#from hessemsopt.problem_deadzone_base import DeadzoneBaseOptProblemConfig
+from hessemsopt.problem_deadzone_peak import DeadzonePeakOptProblemConfig
 from hessemsopt.pygmowrapper import PygmoPlugin
 
 if __name__ == '__main__':
     # ### OptProblemConfig
     inputdata = factories.SignalFactory.defined_rand()
-    optprob = DeadzoneBaseOptProblemConfig(inputdata, pe_ratios=[1/3, 3])
+    optprob = DeadzonePeakOptProblemConfig(inputdata, pe_ratios=[1/3, 3])
 
     print('Get and set var setup')
     print(optprob.get_var_setup())
     varvec_filter = [200, 100, 0, 0.001, 20, -0.18]
-    varvec_dzb = [1.5, 0.34, 1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.6, 0.4, 0.1]
+    varvec_dzb = [1.5, 0.34, 1, 1, 1, 1, 0.5, 0.5, 1, 1, 0.1]
+    varvec_dzp = [1.5, 0.34, 1, 1, 1, 1, 0.5, 0.5, 1, 1, 0.1]
     optprob.set_vars(varvec_dzb)
     print(optprob.get_var_setup())
 

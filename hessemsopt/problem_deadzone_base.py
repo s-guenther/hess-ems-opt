@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+import numpy as np
+
 from hessemssim import controllers as con
 
 from hessemsopt.problem import OptProblemConfig
@@ -9,7 +11,7 @@ from hessemsopt.util import weighted_random_value
 
 class DeadzoneBaseOptProblemConfig(OptProblemConfig):
     """Implements the specific optimisation problem for a
-    DeadzoneBasedController simulation."""
+    DeadzoneBasedController (based priorizized) simulation."""
     # Which controller shall be used
     _controller = con.DeadzoneController()
 
@@ -17,14 +19,15 @@ class DeadzoneBaseOptProblemConfig(OptProblemConfig):
         super().__init__(*args, **kwargs)
 
     def _set_controller_problem(self):
-        self.vars["controller-slope_pos"] = [[0.3, 2], dzb_slope]
-        self.vars["controller-slope_neg"] = [[0.3, 2], dzb_slope]
+        self.vars["controller-slope_pos"] = [[0.3, 1], dzb_slope]
+        self.vars["controller-slope_neg"] = [[0.3, 1], dzb_slope]
 
-        ppeakmax = self.vars["peak-energy"][0][1]*self.pe_ratios[1]
-        bounds_out_max = [x*ppeakmax for x in [0.01, 1]]
-        bounds_out_min = [x*ppeakmax for x in [-1, -0.01]]
-        self.vars["controller-out_max"] = [bounds_out_max, dzb_out_max]
-        self.vars["controller-out_min"] = [bounds_out_min, dzb_out_min]
+        # OutMax is unbounded for base-priorized variant, Therefore, it is
+        # simply written to the controller object, instead of defined as a
+        # variable. Instead of setting it to inf, it is set to the maximum
+        # value of the input time series 
+        self.con.out_max = np.max(self.data.val)
+        self.con.out_min = np.min(self.data.val)
         
         pbasemax = self.vars["base-energy"][0][1]*self.pe_ratios[0]
         bounds_t_pos = [x*pbasemax for x in [0.01, 1]]
@@ -35,7 +38,7 @@ class DeadzoneBaseOptProblemConfig(OptProblemConfig):
         bounds_window = self.vars["peak-energy"][0]
         self.vars["controller-window_up"] = [bounds_window, dzb_window_up]
         self.vars["controller-window_low"] = [bounds_window, dzb_window_low]
-        self.vars["controller-gain"] = [[0, 10], dzb_gain]
+        self.vars["controller-gain"] = [[0, 100], dzb_gain]
 
         self.linked["controller-base_max"] = (lambda p: p[1], "base-power")
         self.linked["controller-base_min"] = (lambda p: p[0], "base-power")
@@ -48,7 +51,7 @@ class DeadzoneBaseOptProblemConfig(OptProblemConfig):
         The optimization is free to set
             `controller-window_up` < `controller-window_low`
         which is not reasonable and can lead to unexpected EMS behaviour.
-        Therefore, the `window_up` value is set to the `window_low` value in
+        Therefore, the `window_up` value and `window_low` value are swapped in
         this case to mitigate the issue.
         Be aware that this introduces a fitness plateau/neutral landscape,
         which slightly degenerates the optimization problem, but this is
@@ -59,6 +62,7 @@ class DeadzoneBaseOptProblemConfig(OptProblemConfig):
             w_low = self._getattr_via_str('controller-window_low')
             if w_up < w_low:
                 self._setattr_via_str('controller-window_low', w_up)
+                self._setattr_via_str('controller-window_up', w_low)
 
 
 # ##
@@ -69,31 +73,9 @@ def dzb_slope(_, __, ___, ____):
     """Slope of the deadzone function. It is expected that most of  the times
     the slope will be equal or close to 1. The ranges and weights for the
     distribution are set accordingly."""
-    ranges = ([1, 1], [0.95, 1.05], [0.9, 1.1])
-    weights = (0.8, 0.15, 0.05)
+    ranges = ([1, 1], [0.9, 1.0], [0.8, 1])
+    weights = (0.75, 0.15, 0.1)
     return weighted_random_value(ranges, weights)
-
-
-def dzb_out_max(_, inputdata, bstor, pstor):
-    """The maximum output of the deadzone function. It will be close to the
-    power of the peak storage and the weights and ranges of  the weighted
-    random value function are set accordingly"""
-    _, epeak = min_stor_dim(inputdata, bstor, pstor)
-    ppeak = epeak*pstor.specific_power
-    ranges = (
-        [0.95*ppeak, 1.05*ppeak],
-        [0.8*ppeak, 1.1*ppeak],
-        [0.5*ppeak, 0.8*ppeak]
-    )
-    weights = (0.55, 0.3, 0.15)
-    return weighted_random_value(ranges, weights)
-
-
-def dzb_out_min(_, inputdata, bstor, pstor):
-    """The minimum output of the deadzone function. It will be close to the
-    power of the peak storage and the weights and ranges of  the weighted
-    random value function are set accordingly"""
-    return -dzb_out_max(_, inputdata, bstor, pstor)
 
 
 def dzb_thresh_pos(_, inputdata, bstor, pstor):
