@@ -71,8 +71,10 @@ def filter_gain(_, __, ___, ____):
 def filter_ref(_, inputdata, bstor, pstor):
     """Reference value of the closed-loop SoE feedback.""" 
     _, eref = min_stor_dim(inputdata, bstor, pstor)
-    ranges = [(lb*eref, ub*eref) for lb, ub in
-              ([0.5, 0.5], [0.4, 0.8], [0.2, 1], [0, 1.5])]
+    ranges = [
+        (lb*eref, ub*eref) for lb, ub in
+        ([0.5, 0.5], [0.4, 0.8], [0.2, 1], [0, 1.5])
+    ]
     weights = [0.4, 0.3, 0.2, 0.1]
     return weighted_random_value(ranges, weights)
 

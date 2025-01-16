@@ -119,6 +119,13 @@ def filter(problem_config):
     return gen_archipelago(islands)
 
 
+def fuzzy_red(problem_config):
+    algo_list = ['cmaes', 'pso']
+    explore_list = ['exploit']
+    islands = gen_island_array(problem_config, algo_list, explore_list)
+    return gen_archipelago(islands)
+
+
 # ##
 # ## Mid level functions
 # ##
