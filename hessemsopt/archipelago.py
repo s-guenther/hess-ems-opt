@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 
+from copy import deepcopy
+import multiprocess
+
 import numpy as np
 import pygmo as pg
 
@@ -120,8 +123,8 @@ def filter(problem_config):
 
 
 def fuzzy_red(problem_config):
-    algo_list = ['cmaes', 'pso']
-    explore_list = ['exploit']
+    algo_list = ['cmaes', 'pso', 'de1220', 'ihs']
+    explore_list = ['exploit', 'balanced', 'explore']
     islands = gen_island_array(problem_config, algo_list, explore_list)
     return gen_archipelago(islands)
 
@@ -179,7 +182,7 @@ def gen_island(
     problem = gen_problem(problem_config, problem_to_unconstrained)
     population = pg.population(prob=problem)
     for candidate in population_tuples:
-        population.push_back(candidate)
+        population.push_back(*candidate)
     island = pg.island(
         algo=algorithm,
         pop=population,
@@ -211,7 +214,24 @@ def gen_algorithm(algo_str, explore_str='balanced'):
 
 
 def gen_population_tuples(problem_config, n=None):
-    return [problem_config.sample_candidate() for _ in range(n)]
+    chromosomes = [problem_config.sample_candidate() for _ in range(n)]
+    pconfigs = [deepcopy(problem_config) for _ in range(len(chromosomes))]
+    with multiprocess.Pool() as pool:
+        f_vals = list(
+            pool.starmap(
+                fitness_of_chromosome,
+                zip(chromosomes, pconfigs)
+            )
+        )
+    pop_tuples = list(zip(chromosomes, f_vals))
+    return pop_tuples
+
+
+def fitness_of_chromosome(chromosome, problem_config):
+    problem_config.set_vars(chromosome)
+    problem_config.simulate()
+    f = problem_config.get_obj()
+    return [f]
 
 
 def estimate_population_size(algo_str, nvars):
