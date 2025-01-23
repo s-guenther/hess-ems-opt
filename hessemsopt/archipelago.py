@@ -110,7 +110,6 @@ ALGO_STR_VAR_ESTIMATE_MAPPING = {
 # proposal 20-50vars: cmaes, xnes, de1220, ihs  using cmaes, xnes, de1220, ihs
 # consider sade for de1220; gaco for sa
 
-
 # ##
 # ## High level functions
 # ##
