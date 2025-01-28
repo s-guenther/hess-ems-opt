@@ -499,12 +499,12 @@ class OptProblemConfig:
 
 def e_base(bounds, inputdata, bstor, pstor):
     """Calls `_storage()` with `stor_id=0`."""
-    return _storage(bounds, inputdata, bstor, pstor, stor_id=0)
+    return 2.0*_storage(bounds, inputdata, bstor, pstor, stor_id=0)
 
 
 def e_peak(bounds, inputdata, bstor, pstor):
     """Calls `_storage()` with `stor_id=1`."""
-    return _storage(bounds, inputdata, bstor, pstor, stor_id=1)
+    return 2.0*_storage(bounds, inputdata, bstor, pstor, stor_id=1)
 
 
 # ## Subroutines for the above two
@@ -540,7 +540,7 @@ def _storage(bounds, inputdata, bstor, pstor, stor_id):
             (min_stor*1.3, max(bounds[1]/1.2, min_stor*1.3)),
             (bounds[1]/1.2, bounds[1])
         )
-        weights = (0.5, 0.2, 0.3)
+        weights = (0.3, 0.3, 0.4)
     return weighted_random_value(ranges, weights)
 
 
@@ -600,7 +600,7 @@ def _min_stor_dim_by_intersect(inputdata, bstor, pstor):
     # extract pe ratios and power and energy from time series
     pe_base = np.max(np.abs(bstor.power))/bstor.energy
     pe_peak = np.max(np.abs(pstor.power))/pstor.energy
-    e_ts = ideal_energy(inputdata.val)
+    e_ts = ideal_energy(inputdata.val, inputdata.dt)
     p_ts = np.max(np.abs(rated_power_from_signal(inputdata.val)))
     # make linear system and solve this one to get the energies
     Amat = np.array(
