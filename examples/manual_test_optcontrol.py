@@ -10,14 +10,14 @@ from hessemsopt import archipelago
 #from hessemsopt.problem_deadzone_combined import DeadzoneCombinedOptProblemConfig
 #from hessemsopt.problem_fuzzy_red import FuzzyReducedOptProblemConfig
 #from hessemsopt.problem_fuzzy_full import FuzzyFullOptProblemConfig
-from hessemsopt.problem_mpc_full import MPCFull22OptProblemConfig
+from hessemsopt.problem_mpc_full import MPC22FullOptProblemConfig
 
 from hessemsopt.pygmowrapper import PygmoPlugin
 
 if __name__ == '__main__':
     # ### OptProblemConfig
     inputdata = factories.SignalFactory.defined_rand()
-    optprob = MPCFull22OptProblemConfig(inputdata, pe_ratios=[1/3, 3])
+    optprob = MPC22FullOptProblemConfig(inputdata, pe_ratios=[1/3, 3])
 
     print('Get and set var setup')
     pprint(optprob.get_var_setup())

@@ -52,28 +52,28 @@ class MPCNaiveOptProblemConfig(MPCGenericOptProblemConfig):
         self.vars["controller-pred_horizon"] = [[1, 100], mpc_pred_horizon]
 
 
-class MPCFull100OptProblemConfig(MPCGenericOptProblemConfig):
+class MPC100FullOptProblemConfig(MPCGenericOptProblemConfig):
     """MPC with 100 Prediction steps with full knowledge"""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.con.pred_horizon = 100
 
 
-class MPCFull46OptProblemConfig(MPCGenericOptProblemConfig):
+class MPC46FullOptProblemConfig(MPCGenericOptProblemConfig):
     """MPC with 46 Prediction steps with full knowledge"""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.con.pred_horizon = 46
 
 
-class MPCFull22OptProblemConfig(MPCGenericOptProblemConfig):
+class MPC22FullOptProblemConfig(MPCGenericOptProblemConfig):
     """MPC with 22 Prediction steps with full knowledge"""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.con.pred_horizon = 22
 
 
-class MPCFull10OptProblemConfig(MPCGenericOptProblemConfig):
+class MPC10FullOptProblemConfig(MPCGenericOptProblemConfig):
     """MPC with 10 Prediction steps with full knowledge"""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -83,7 +83,6 @@ class MPCFull10OptProblemConfig(MPCGenericOptProblemConfig):
 # ##
 # ## Population functions
 # ##
-
 
 def mpc_w2(_, __, ___, ____):
     """Predominantly close to 1 with a with occasional larger deviations"""
