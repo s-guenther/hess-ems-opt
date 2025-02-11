@@ -176,7 +176,7 @@ class FuzzyReducedOptProblemConfig(OptProblemConfig):
 
     def _set_controller_problem(self):
         for var in self.opt_var_names:
-            self.vars['controller-' + var] = [[1e-6, 1], mf_sample]
+            self.vars['controller-' + var] = [[1e-2, 1], mf_sample]
         self.linked['controller-epeak_max'] = (lambda e: e, 'peak-energy')
         self.linked['controller-pbase_max'] = (lambda p: p[1], 'base-power')
         self.linked['controller-pbase_min'] = (lambda p: p[0], 'base-power')

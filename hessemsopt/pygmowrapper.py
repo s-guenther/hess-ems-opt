@@ -32,13 +32,13 @@ class PygmoPlugin:
         # declare object properties
         self.archi = archipelago
 
-    def solve(self, wait=False):
+    def solve(self, n_evolve=1, *, wait=False):
         """Applies the specified optimisation algorithm with specified
         preferences to the specified optimisation problem.
         Starts a separate thread, i.e. the method returns immediately and the
         optimisation runs in the background. You can check the status with
         .get_solve_status() or you can pass as argument to solve wait=True."""
-        self.archi.evolve()
+        self.archi.evolve(n_evolve)
         if wait:
             self.archi.wait()
 

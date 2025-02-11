@@ -59,18 +59,11 @@ class MPC100FullOptProblemConfig(MPCGenericOptProblemConfig):
         self.con.pred_horizon = 100
 
 
-class MPC46FullOptProblemConfig(MPCGenericOptProblemConfig):
-    """MPC with 46 Prediction steps with full knowledge"""
+class MPC30FullOptProblemConfig(MPCGenericOptProblemConfig):
+    """MPC with 30 Prediction steps with full knowledge"""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.con.pred_horizon = 46
-
-
-class MPC22FullOptProblemConfig(MPCGenericOptProblemConfig):
-    """MPC with 22 Prediction steps with full knowledge"""
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.con.pred_horizon = 22
+        self.con.pred_horizon = 30
 
 
 class MPC10FullOptProblemConfig(MPCGenericOptProblemConfig):
@@ -99,8 +92,8 @@ def mpc_w2(_, __, ___, ____):
 
 def mpc_ref(_, __, ___, ____):
     """Reference value of the closed-loop SoE feedback. normalized in [0, 1]""" 
-    ranges = ([0.48, 0.52], [0.4, 0.6], [0.2, 0.8])
-    weights = [0.5, 0.35, 0.15]
+    ranges = ([1, 0.8], [0.8, 0.6], [0.6, 0.4], [0.4, 0])
+    weights = [0.5, 0.2, 0.2, 0.1]
     return weighted_random_value(ranges, weights)
 
 

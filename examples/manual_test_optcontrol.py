@@ -5,19 +5,18 @@ import time
 
 from hessemsopt import factories
 from hessemsopt import archipelago
-#from hessemsopt.problem_deadzone_base import DeadzoneBaseOptProblemConfig
+from hessemsopt.problem_deadzone import DeadzoneBaseOptProblemConfig
 #from hessemsopt.problem_deadzone_peak import DeadzonePeakOptProblemConfig
 #from hessemsopt.problem_deadzone_combined import DeadzoneCombinedOptProblemConfig
 #from hessemsopt.problem_fuzzy_red import FuzzyReducedOptProblemConfig
 #from hessemsopt.problem_fuzzy_full import FuzzyFullOptProblemConfig
-from hessemsopt.problem_mpc_full import MPC22FullOptProblemConfig
-
+#from hessemsopt.problem_mpc import MPC22FullOptProblemConfig
 from hessemsopt.pygmowrapper import PygmoPlugin
 
 if __name__ == '__main__':
     # ### OptProblemConfig
     inputdata = factories.SignalFactory.defined_rand()
-    optprob = MPC22FullOptProblemConfig(inputdata, pe_ratios=[1/3, 3])
+    optprob = DeadzoneBaseOptProblemConfig(inputdata, pe_ratios=[1/3, 3])
 
     print('Get and set var setup')
     pprint(optprob.get_var_setup())
@@ -28,10 +27,8 @@ if __name__ == '__main__':
     varvec_fuzzy_red = [1.5, 0.34, 0.97, 0.9] + [0.5]*18
     varvec_fuzzy_full = [1.5, 0.34, 0.97, 0.9] + [0.5]*(18 + 24)
     varvec_mpc_22 = [1.5, 0.34, 0.97, 0.9] + [1, 0.5]
-    optprob.set_vars(varvec_mpc_22)
+    optprob.set_vars(varvec_dzb)
     pprint(optprob.get_var_setup())
-
-    archipelago.gen_population_tuples(optprob, 10)
 
     print('Simulate')
     x=time.time()
@@ -48,7 +45,7 @@ if __name__ == '__main__':
 
     print('\n\nSetting up archipelago')
     x=time.time()
-    pgwrapper = PygmoPlugin(archipelago.mpc(optprob))
+    pgwrapper = PygmoPlugin(archipelago.filter(optprob))
     y=time.time()
     print(f'Elapsed time: {y-x}s')
 
