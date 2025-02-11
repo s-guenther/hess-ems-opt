@@ -25,6 +25,8 @@ ALGO_STR_FCN_MAPPING = {
     # 'gaco': pg.gaco,
     'xnes': pg.xnes,
     'ihs': pg.ihs,
+    'nlopt': pg.nlopt,
+    'scipy': pg.scipy_optimize,
 }
 
 ALGO_STR_UNCONSTRAINED_MAPPING = {
@@ -34,6 +36,11 @@ ALGO_STR_UNCONSTRAINED_MAPPING = {
     # 'gaco': False,
     'xnes': True,
     'ihs': True,
+    'sbplx': True,
+    'bobyla': True,
+    'bobyqa': True,
+    'nlopt': True,
+    'scipy': True,
 }
 
 ALGO_STR_CONFIG_MAPPING = {
@@ -85,24 +92,48 @@ ALGO_STR_CONFIG_MAPPING = {
         'exploit': {
         },
     },
+    'nlopt': {
+        'explore': {
+            'solver': 'cobyla',
+        },
+        'balanced': {
+            'solver': 'bobyqa',
+        },
+        'exploit': {
+            'solver': 'sbplx',
+        },
+    },
+    'scipy': {
+        'explore': {
+            'method': 'COBYLA',
+        },
+        'balanced': {
+            'method': 'Nelder-Mead',
+        },
+        'exploit': {
+            'method': 'Nelder-Mead',
+        },
+    },
 }
 
 # ALGO_STR_VAR_ESTIMATE_MAPPING = {
 #     'cmaes': lambda n: int(6 + 5*np.log(n)),
-#     'pso': lambda n: int(min(max(5*n, 10), 70)),
-#     'de1220': lambda n: int(min(max(10*n, 20), 300)),
+#     'pso': lambda n: int(min(max(5*n, 10), 70)*0.5),
+#     'de1220': lambda n: int(min(max(10*n, 20), 300)*0.5),
 #     # 'gaco': lambda n: int(6 + 5*np.log(n)),
 #     'xnes': lambda n: int(6 + 5*np.log(n)),
-#     'ihs': lambda n: int(min(max(7.5*n, 15), 250)),
+#     'ihs': lambda n: int(min(max(7.5*n, 15), 250)*0.5),
 # }
 
 ALGO_STR_VAR_ESTIMATE_MAPPING = {
-    'cmaes': lambda n: 10,
-    'pso': lambda n: 10,
-    'de1220': lambda n: 14,
+    'cmaes': lambda n: 20,
+    'pso': lambda n: 20,
+    'de1220': lambda n: 25,
     # 'gaco': lambda n: 5,
     'xnes': lambda n: 10,
-    'ihs': lambda n: 10,
+    'ihs': lambda n: 20,
+    'nlopt':lambda n: 1,
+    'scipy':lambda n: 1,
 }
 
 
@@ -114,9 +145,39 @@ ALGO_STR_VAR_ESTIMATE_MAPPING = {
 # ## High level functions
 # ##
 
+def cmaes_pso_de_ihs(
+    problem_config,
+    pop_lists,
+    algo_list=("cmaes", "pso", "de1220", "ihs")
+):
+    return compact_archi_gen(problem_config, pop_lists, algo_list)
+
+
+def cmaes_de(problem_config, pop_lists, algo_list=("cmaes", "de1220")):
+    return compact_archi_gen(problem_config, pop_lists, algo_list)
+
+
+def compact_archi_gen(
+    problem_config, pop_lists, algo_list=("cmaes", "de1220")
+):
+    islands = []
+    algo_list = ["cmaes", "pso", "de1220", "ihs"]
+    for plist, algo in (pop_lists, algo_list):
+        island = gen_island(
+            deepcopy(problem_config),
+            plist,
+            algorithm=gen_algorithm(algo),
+            problem_to_unconstrained=True,
+        )
+        islands.append(island)
+    return gen_archipelago(islands)
+
+
 def filter(problem_config):
-    algo_list = ['cmaes', 'pso', 'de1220', 'ihs']
-    explore_list = ['exploit', 'balanced', 'explore']
+    algo_list = ['cmaes', 'de1220']
+    # algo_list = ['cmaes', 'pso', 'de1220', 'ihs']
+    # algo_list = ['cmaes', 'pso']
+    explore_list = ['exploit']
     islands = gen_island_array(problem_config, algo_list, explore_list)
     return gen_archipelago(islands)
 
@@ -214,9 +275,22 @@ def gen_problem(problem_config, to_unconstrained=False):
 
 
 def gen_algorithm(algo_str, explore_str='balanced'):
-    uda = ALGO_STR_FCN_MAPPING[algo_str]
+    uda_fcn = ALGO_STR_FCN_MAPPING[algo_str]
     algo_config = ALGO_STR_CONFIG_MAPPING[algo_str][explore_str]
-    return pg.algorithm(uda(**algo_config))
+    uda = uda_fcn(**algo_config)
+    if algo_str == 'nlopt':
+        uda.maxeval = 100
+    return pg.algorithm(uda)
+
+
+def gen_population_tuples_future(problem_config, n=None):
+    chromosomes = [problem_config.sample_candidate() for _ in range(n)]
+    pconfigs = [deepcopy(problem_config) for _ in range(len(chromosomes))]
+    async_result = multiprocess.Pool().starmap_async(
+        fitness_of_chromosome,
+        zip(chromosomes, pconfigs)
+    )
+    return async_result, chromosomes
 
 
 def gen_population_tuples(problem_config, n=None):
