@@ -49,7 +49,7 @@ class PygmoPlugin:
     def get_status(self):
         """Returns 'not initialized', 'idle', 'busy', 'idle_error',
         'busy_error' depending on the state of the archipelago"""
-        return self.archi.status
+        return str(self.archi.status).split(".")[-1]
 
     def get_opt_vars(self, island=None):
         """Returns best found decision vector as vector. Make sure the

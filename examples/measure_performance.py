@@ -16,12 +16,12 @@ from hessemsopt.problem_deadzone import DeadzonePeakOptProblemConfig
 from hessemsopt.problem_deadzone import DeadzoneCombinedOptProblemConfig
 from hessemsopt.problem_fuzzy import FuzzyReducedOptProblemConfig
 from hessemsopt.problem_fuzzy import FuzzyFullOptProblemConfig
-from hessemsopt.problem_mpc import MPC22FullOptProblemConfig
+from hessemsopt.problem_mpc import MPC30FullOptProblemConfig
 from hessemsopt.pygmowrapper import PygmoPlugin
 
 
 SIGNAL = factories.SignalFactory.defined_rand()
-PROBLEM_CONFIG = FuzzyReducedOptProblemConfig
+PROBLEM_CONFIG = FilterOptProblemConfig
 ARCHI_GEN_FCN = archipelago.filter
 PE_RATIOS = (1/3, 3)
 

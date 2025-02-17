@@ -112,7 +112,8 @@ class OptProblemConfig:
 
     def __init__(self, inputdata, base=None, peak=None,
                  fallback=None, controller=None, *,
-                 pe_ratios=None, interprete_ratios='norm'):
+                 pe_ratios=None, interprete_ratios='norm',
+                 penalty=(1000, 10, 100)):
         """Initialize an OptProblemConfig object.
 
         Input:
@@ -169,6 +170,8 @@ class OptProblemConfig:
         self.obj = OrderedDict()
         self.ineqcon = OrderedDict()
         self.eqcon = OrderedDict()
+        self.penalty = True if penalty is not None else False
+        self.penalty_vals = penalty
 
         # Define the optimisation problem
         # -- write to optimizsation related variables
@@ -232,8 +235,8 @@ class OptProblemConfig:
         ideal_power = np.max(np.abs(sig))
         pe_base, pe_peak = self.pe_ratios
         pe_sig = ideal_power/ideal_energy
-        ub_base = 1.2*ideal_energy*pe_sig/pe_base
-        ub_peak = 1.2*ideal_energy
+        ub_base = 0.95*ideal_energy*pe_sig/pe_base
+        ub_peak = 0.95*ideal_energy
         self.vars['base-energy'] = [[1e-6, ub_base], e_base]
         self.vars['peak-energy'] = [[1e-6, ub_peak], e_peak]
         self.vars['base-init'] = [[0, 1], init_base]
@@ -338,7 +341,6 @@ class OptProblemConfig:
             for bounds, pop_fcn in self.vars.values()
         )
         return candidate
-            
 
     def get_bounds_as_2_tuples(self):
         """Returns the boundaries (lower, upper) of the variables as an
@@ -370,6 +372,11 @@ class OptProblemConfig:
         objval = 0
         for enprop, weight in self.obj.items():
             objval += self._getattr_via_str(enprop)*weight
+        convals = self.get_constraints()
+        if self.penalty:
+            objval = np.sum(
+                [objval] + [c*p for c, p in zip(convals, self.penalty_vals)]
+            )
         return objval
 
     def get_constraints(self):
@@ -383,7 +390,7 @@ class OptProblemConfig:
         convec = (self._getattr_via_str(enprop) - rhs
                   for enprop, rhs
                   in chain_fi([self.eqcon.items(), self.ineqcon.items()]))
-        return convec
+        return list(convec)
 
     def get_n_con(self):
         """Return number of total eq and ineq constraints."""
@@ -470,15 +477,21 @@ class OptProblemConfig:
         self.simulate()
         objval = self.get_obj()
         convals = self.get_constraints()
+        if self.penalty:
+            return objval,
         return objval, *convals
 
     def get_bounds(self):
         return [tuple(self.get_lb()), tuple(self.get_ub())]
 
     def get_nec(self):
+        if self.penalty:
+            return 0
         return self.get_n_eqcon()
 
     def get_nic(self):
+        if self.penalty:
+            return 0
         return self.get_n_ineqcon()
 
     def get_name(self):
@@ -499,24 +512,15 @@ class OptProblemConfig:
 
 def e_base(bounds, inputdata, bstor, pstor):
     """Calls `_storage()` with `stor_id=0`."""
-    return 2.0*_storage(bounds, inputdata, bstor, pstor, stor_id=0)
+    return _storage(bounds, inputdata, bstor, pstor, stor_id=0)
 
 
 def e_peak(bounds, inputdata, bstor, pstor):
     """Calls `_storage()` with `stor_id=1`."""
-    return 2.0*_storage(bounds, inputdata, bstor, pstor, stor_id=1)
+    return _storage(bounds, inputdata, bstor, pstor, stor_id=1)
 
 
 # ## Subroutines for the above two
-
-# Dataframe that stores all relevant results from the loss study, to use the
-# results obtained by ideal-dispatch optimization as initial values for the ems
-# optimization 
-_PRECOMPUTE_DF_PATH = (
-    Path(__file__).parent.parent / "data" / "precompute_df.pkl"
-)
-_PRECOMPUTE_DF = pd.read_pickle(_PRECOMPUTE_DF_PATH)
-
 
 def _storage(bounds, inputdata, bstor, pstor, stor_id):
     """There are two major hotspots - one is in the intersection of the
@@ -526,21 +530,17 @@ def _storage(bounds, inputdata, bstor, pstor, stor_id):
     series id matches one in the pre-study ts ids. `stor_id` can take two
     values: 0 for base storage, 1 for peak storage"""
     min_stor = min_stor_dim(inputdata, bstor, pstor)[stor_id]
-    is_ts_present = _check_ts_avail_in_db(inputdata.name)
+    max_stor = bounds[1]
+    interval_edges = np.linspace(min_stor, max_stor, 4)
+    ie = interval_edges
+    ranges = [(ie[ii], ie[ii+1]) for ii in range(len(ie) - 1)]
+
+    is_ts_present = _check_precomputed_avail(inputdata.name)
     if is_ts_present:
-        ranges = (
-            (min_stor, min_stor*1.2),
-            (min_stor*1.2, min_stor*1.5),
-            (min_stor*1.5, bounds[1]*1.2)
-        )
         weights = (0.7, 0.2, 0.1)
     else:
-        ranges = (
-            (min_stor, min_stor*1.3),
-            (min_stor*1.3, max(bounds[1]/1.2, min_stor*1.3)),
-            (bounds[1]/1.2, bounds[1])
-        )
-        weights = (0.3, 0.3, 0.4)
+        weights = (0.4, 0.3, 0.3)
+
     return weighted_random_value(ranges, weights)
 
 
@@ -549,47 +549,26 @@ def min_stor_dim(inputdata, bstor, pstor):
     lookup, if the time series defined in `inputdata` is present in the
     `PRECOMPUTED_DF` or by intersection, if this is not the case (calls the
     adequate functions defined in this module)""" 
-    is_ts_present = _check_ts_avail_in_db(inputdata.name)
-    if is_ts_present:
-        min_stor = _min_stor_dim_by_db(inputdata, bstor, pstor)
+    is_data_avail = _check_precomputed_avail(inputdata)
+    if is_data_avail:
+        min_stor = _min_stor_dim_by_db(inputdata)
     else:
         min_stor = _min_stor_dim_by_intersect(inputdata, bstor, pstor)
     return min_stor
 
 
-def _check_ts_avail_in_db(name):
-    """Checks if the time series `name` in within the `PRECOMPUTE_DF`"""
-    try:
-        tsid = int(name.lstrip("ESTSS "))
-    except ValueError:
-        is_available = False
-        return is_available
-    is_available = tsid in _PRECOMPUTE_DF["tsid"]
-    return is_available
+def _check_precomputed_avail(inputdata):
+    """Checks if the time series inputdata object contains an additional field
+    `meta` which stores information about the optimized dimensions"""
+    return hasattr(inputdata, "meta")
 
 
-def _min_stor_dim_by_db(inputdata, bstor, pstor):
+def _min_stor_dim_by_db(inputdata):
     """Extracts the tsid from the input, searches for this id in PRECOMPUTE_DF
     and returns (energy_base, energy_peak) for the pairing that is determined
     by `bstor` and `pstor`"""
-    tsid = int(inputdata.name.lstrip("ESTSS "))
-    pe_base = max(abs(bstor.power))/bstor.energy
-    pe_peak = max(abs(pstor.power))/pstor.energy
-    pe_base_vec = [0.2, 0.4, 0.6]
-    pe_peak_vec = [2, 3, 6]
-    pe_base_select = _select_closest(pe_base_vec, pe_base)
-    pe_peak_select = _select_closest(pe_peak_vec, pe_peak)
-    pairing_str = f"{pe_base_select:.1f}-{pe_peak_select:d}"
-    ebase, epeak = tuple(
-        *_PRECOMPUTE_DF.query(
-            f"tsid == {tsid} & pairing == {pairing_str}"
-        )[["energy_b", "energy_p"]].to_numpy()
-    )
+    ebase, epeak = inputdata.meta["energy_b"], inputdata.meta["energy_p"]
     return ebase, epeak
-
-def _select_closest(v, x):
-    """selects the element in `v` that is closest to `x`"""
-    return v[np.argmin(np.abs(v - x))]
 
 
 def _min_stor_dim_by_intersect(inputdata, bstor, pstor):

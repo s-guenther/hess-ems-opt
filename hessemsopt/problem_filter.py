@@ -24,7 +24,7 @@ class FilterOptProblemConfig(OptProblemConfig):
         # search space
         fcut = estimate_filter_cutoff(self.data, self.base, self. peak)
         epeak_max = self.vars["peak-energy"][0][1]
-        self.vars['controller-fcut'] = [[fcut/100, fcut*10], filter_fcut]
+        self.vars['controller-fcut'] = [[fcut/1e6, fcut*3], filter_fcut]
         self.vars['controller-gain'] = [[0, 1], filter_gain]
         self.vars['controller-ref'] = [[0, epeak_max], filter_ref]
         self.vars['controller-finit'] = [
@@ -53,11 +53,12 @@ def estimate_filter_cutoff(inputdata, bstor, pstor, adjust=3):
     return estimate
 
 
-def filter_fcut(_, inputdata, bstor, pstor):
+def filter_fcut(bounds, _, __, ___):
     """Filter cut-off frequency of the filter-based ems"""
-    fcut = estimate_filter_cutoff(inputdata, bstor, pstor)
-    ranges = [(fcut/(2**i), fcut*(i+1)) for i in range(5)]
-    weights = [0.2]*5
+    interval_edges = np.logspace(*bounds, 5)
+    ie = interval_edges
+    ranges = [(ie[ii], ie[ii+1]) for ii in range(4)]
+    weights = [0.25]*4
     return weighted_random_value(ranges, weights)
 
 

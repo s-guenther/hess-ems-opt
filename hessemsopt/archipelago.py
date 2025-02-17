@@ -126,12 +126,12 @@ ALGO_STR_CONFIG_MAPPING = {
 # }
 
 ALGO_STR_VAR_ESTIMATE_MAPPING = {
-    'cmaes': lambda n: 20,
-    'pso': lambda n: 20,
-    'de1220': lambda n: 25,
+    'cmaes': lambda n: 10,
+    'pso': lambda n: 10,
+    'de1220': lambda n: 14,
     # 'gaco': lambda n: 5,
     'xnes': lambda n: 10,
-    'ihs': lambda n: 20,
+    'ihs': lambda n: 10,
     'nlopt':lambda n: 1,
     'scipy':lambda n: 1,
 }
@@ -162,15 +162,15 @@ def compact_archi_gen(
 ):
     islands = []
     algo_list = ["cmaes", "pso", "de1220", "ihs"]
-    for plist, algo in (pop_lists, algo_list):
+    for plist, algo in zip(pop_lists, algo_list):
         island = gen_island(
             deepcopy(problem_config),
             plist,
             algorithm=gen_algorithm(algo),
-            problem_to_unconstrained=True,
+            problem_to_unconstrained=False,
         )
         islands.append(island)
-    return gen_archipelago(islands)
+    return PygmoPlugin(gen_archipelago(islands))
 
 
 def filter(problem_config):
@@ -207,7 +207,8 @@ def gen_island_array(problem_config, algo_list, explore_list):
             npop = estimate_population_size(
                 algo_str, get_nvars(problem_config)
             )
-            is_unconstrained = ALGO_STR_UNCONSTRAINED_MAPPING[algo_str]
+            # is_unconstrained = ALGO_STR_UNCONSTRAINED_MAPPING[algo_str]
+            is_unconstrained = False
             island = gen_island(
                 problem_config,
                 population_tuples=gen_population_tuples(problem_config, npop),
