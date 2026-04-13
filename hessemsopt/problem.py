@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 from collections import OrderedDict
+from copy import deepcopy
 from itertools import chain
 from pathlib import Path
 from pprint import pformat
@@ -145,13 +146,13 @@ class OptProblemConfig:
         # Load standard configuration. If you subclass this class, you can
         # only change the class variables to get the new standard argument
         if base is None:
-            base = self._base
+            base = deepcopy(self._base)
         if peak is None:
-            peak = self._peak
+            peak = deepcopy(self._peak)
         if fallback is None:
-            fallback = self._fallback
+            fallback = deepcopy(self._fallback)
         if controller is None:
-            controller = self._controller
+            controller = deepcopy(self._controller)
 
         # write simulation components to object
         self.data = inputdata

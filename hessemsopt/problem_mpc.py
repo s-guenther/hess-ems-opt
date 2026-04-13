@@ -11,7 +11,6 @@ class MPCGenericOptProblemConfig(OptProblemConfig):
     simulation."""
     # Which controller shall be used
     _controller = con.MPCController()
-    
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -25,10 +24,10 @@ class MPCGenericOptProblemConfig(OptProblemConfig):
         self.con.normref = 0.5
 
     def _set_controller_problem(self):
-        self.vars["controller-w2"] = [[0, 1], mpc_w2]
+        self.vars["controller-w2"] = [[0.001, 0.999], mpc_w2]
         self.vars["controller-normref"] = [[0, 1], mpc_ref]
 
-        self.linked["controller-w3"] = (lambda w2: 1 - w2, "controller-w2")
+        self.linked["controller-w3"] = (lambda w2: max(1 - w2, 0), "controller-w2")
         self.linked["controller-ref"] = \
             (lambda nref, ep: nref*ep, "controller-normref", "peak-energy")
 
@@ -49,7 +48,7 @@ class MPCNaiveOptProblemConfig(MPCGenericOptProblemConfig):
 
     def _set_controller_problem(self):
         super()._set_controller_problem()
-        self.vars["controller-pred_horizon"] = [[1, 100], mpc_pred_horizon]
+        self.vars["controller-pred_horizon"] = [[1, 30], mpc_pred_horizon]
 
 
 class MPC100FullOptProblemConfig(MPCGenericOptProblemConfig):
@@ -57,6 +56,9 @@ class MPC100FullOptProblemConfig(MPCGenericOptProblemConfig):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.con.pred_horizon = 100
+        self.con.use_cache = 20
+        self.con._cachesize = 20
+        self.con._initialize_cache()
 
 
 class MPC30FullOptProblemConfig(MPCGenericOptProblemConfig):
@@ -64,6 +66,9 @@ class MPC30FullOptProblemConfig(MPCGenericOptProblemConfig):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.con.pred_horizon = 30
+        self.con.use_cache = 6
+        self.con._cachesize = 6
+        self.con._initialize_cache()
 
 
 class MPC10FullOptProblemConfig(MPCGenericOptProblemConfig):
@@ -71,6 +76,9 @@ class MPC10FullOptProblemConfig(MPCGenericOptProblemConfig):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.con.pred_horizon = 10
+        self.con.use_cache = 2
+        self.con._cachesize = 2
+        self.con._initialize_cache()
 
 
 # ##
@@ -86,7 +94,8 @@ def mpc_w2(_, __, ___, ____):
         [0.97, 0.95],
         [0.95, 0.9],
         [0.9, 0.8])
-    weights = (0.4, 0.25, 0.2, 0.1, 0.03, 0.02)
+    #weights = (0.4, 0.25, 0.2, 0.1, 0.03, 0.02)
+    weights = (0.0, 0.0, 0.1, 0.4, 0.4, 0.1)
     return weighted_random_value(ranges, weights)
 
 
@@ -98,8 +107,8 @@ def mpc_ref(_, __, ___, ____):
 
 
 def mpc_pred_horizon(_, __, ___, ____):
-    """Predominantly smaller values in [0, 20], with occasional larger values.
+    """Predominantly smaller values in [2, 6], with occasional larger values.
     """
-    ranges = ([1, 20], [20, 40], [40, 60], [60, 100])
+    ranges = ([2, 6], [6, 13], [13, 20], [20, 30])
     weights = (0.75, 0.15, 0.07, 0.03)
     return weighted_random_value(ranges, weights)

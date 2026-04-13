@@ -17,10 +17,13 @@ class DeadzoneBaseOptProblemConfig(OptProblemConfig):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.con.slope_pos = 1
+        self.con.slope_neg = 1
 
     def _set_controller_problem(self):
-        self.vars["controller-slope_pos"] = [[0.3, 1], dzb_slope]
-        self.vars["controller-slope_neg"] = [[0.3, 1], dzb_slope]
+        # Below vars are fixed to 1 in __init__
+        # self.vars["controller-slope_pos"] = [[0.3, 1], dzb_slope]
+        # self.vars["controller-slope_neg"] = [[0.3, 1], dzb_slope]
 
         # OutMax is unbounded for base-priorized variant, Therefore, it is
         # simply written to the controller object, instead of defined as a
@@ -73,10 +76,14 @@ class DeadzonePeakOptProblemConfig(OptProblemConfig):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.con.slope_pos = 1
+        self.con.slope_neg = 1
 
     def _set_controller_problem(self):
-        self.vars["controller-slope_pos"] = [[0.3, 1], dzp_slope]
-        self.vars["controller-slope_neg"] = [[0.3, 1], dzp_slope]
+        
+        # below vars are fixed to one in __init__
+        # self.vars["controller-slope_pos"] = [[0.3, 1], dzp_slope]
+        # self.vars["controller-slope_neg"] = [[0.3, 1], dzp_slope]
 
         ppeakmax = self.vars["peak-energy"][0][1]*self.pe_ratios[1]
         bounds_out_max = [x*ppeakmax for x in [0.01, 1]]
@@ -127,10 +134,13 @@ class DeadzoneCombinedOptProblemConfig(OptProblemConfig):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.con.slope_pos = 1
+        self.con.slope_neg = 1
 
     def _set_controller_problem(self):
-        self.vars["controller-slope_pos"] = [[0.3, 1], dzc_slope]
-        self.vars["controller-slope_neg"] = [[0.3, 1], dzc_slope]
+        # below vars are fixed to 1 in __init__
+        # self.vars["controller-slope_pos"] = [[0.3, 1], dzc_slope]
+        # self.vars["controller-slope_neg"] = [[0.3, 1], dzc_slope]
 
         # In the combined prioritization, the storage acts base priorited for
         # discharging and peak-prioritized for charging. The bounds and fixed

@@ -148,7 +148,7 @@ ALGO_STR_VAR_ESTIMATE_MAPPING = {
 def cmaes_pso_de_ihs(
     problem_config,
     pop_lists,
-    algo_list=("cmaes", "pso", "de1220", "ihs")
+    algo_list=("cmaes", "pso", "de1220")
 ):
     return compact_archi_gen(problem_config, pop_lists, algo_list)
 
@@ -161,6 +161,8 @@ def compact_archi_gen(
     problem_config, pop_lists, algo_list=("cmaes", "de1220")
 ):
     islands = []
+    # TODO FIXME below line overwrites passed variable/argument, renering it
+    #  useless
     algo_list = ["cmaes", "pso", "de1220", "ihs"]
     for plist, algo in zip(pop_lists, algo_list):
         island = gen_island(
@@ -284,14 +286,15 @@ def gen_algorithm(algo_str, explore_str='balanced'):
     return pg.algorithm(uda)
 
 
-def gen_population_tuples_future(problem_config, n=None):
+def gen_population_tuples_future(problem_config, n, poolsize=None):
     chromosomes = [problem_config.sample_candidate() for _ in range(n)]
     pconfigs = [deepcopy(problem_config) for _ in range(len(chromosomes))]
-    async_result = multiprocess.Pool().starmap_async(
+    pool = multiprocess.Pool(poolsize)
+    async_result = pool.starmap_async(
         fitness_of_chromosome,
         zip(chromosomes, pconfigs)
     )
-    return async_result, chromosomes
+    return async_result, chromosomes, pool
 
 
 def gen_population_tuples(problem_config, n=None):
