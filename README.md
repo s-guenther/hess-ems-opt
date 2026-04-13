@@ -11,7 +11,7 @@ evolutionary optimisation around it.
 
 ## Associated Work
 
-Paper: _forthcoming_ \
+Paper: forthcoming, submitted to Elsevier - Advances in Applied Energy \
 EMS Implementations: [HESS-EMS](https://github.com/s-guenther/hess-ems) \
 EMS Simulation Implementation: [HESS-EMS-SIM](https://github.com/s-guenther/hess-ems-sim)
 
@@ -27,21 +27,13 @@ Developed with Python `3.12`. Should work with way older versions since
 `3.6` (f-strings) as well.
 
 
-## Installation
+ ### Setup
 
-Install manually by cloning the repository, entering it, and build and 
-install via the `pyproject.toml`:
-
-```shell
-    git clone https://github.com/s-guenther/hessemsopt
-    cd hessemsopt
-    python3 -m build
-    pip install .
+```bash
+    mamba env create -f environment.yaml
+    mamba activate hessems
+    pip install -r requirements.txt
 ```
-
----
-
-_TODO FIXME: Add dependencies to pyproject.toml_
 
 
 ## Getting Started
